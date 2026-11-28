@@ -790,9 +790,11 @@ async function sahifaMurshidRateQuestion(){
 function saveSahifaEntry(type, afterSave){
   const el = document.getElementById(type+'-text');
   if(!el||!el.value.trim()){ toast('Write something first.'); return; }
+  const s = getSettings();
+  const _week = parseInt(s.juz)||1;
   const entries = getEntries();
-  const idx = entries.findIndex(e=>e.type===type);
-  const entry = {type, text:el.value.trim(), date:new Date().toLocaleDateString()};
+  const idx = entries.findIndex(e=>e.type===type && (e.week||1)===_week);
+  const entry = {type, week:_week, text:el.value.trim(), date:new Date().toLocaleDateString()};
   if(idx>=0) entries[idx]=entry; else entries.push(entry);
   saveEntries(entries);
   // Push to Supabase (offline-first — localStorage already saved above)
@@ -806,7 +808,8 @@ function saveSahifaEntry(type, afterSave){
 function entryCard({type, icon, title, meta, howId, howWhy, howInstructions,
   prompt, inputId, placeholder, rows, starters, saveLabel, deepenLabel, deepenResultId, deepenPrompt, extraContent, locked}){
   const entries = getEntries();
-  const saved = entries.find(e=>e.type===type);
+  const _curWeek = parseInt(getSettings().juz)||1;
+  const saved = entries.find(e=>e.type===type && (e.week||1)===_curWeek);
   const band = getSahifaBand();
 
   let body = howToCard(howId||type, title, howWhy, howInstructions);
@@ -895,13 +898,14 @@ function renderSahifaDay(dayId, mc){
       saveLabel:'Save Halaqa entry',
     });
     html += entryCard({
-      type:'arabic', icon:'ع', title:'Arabic reflection — word or phrase that stayed',
-      howWhy:'Language is the vessel of thought. Al-Khalil ibn Ahmad spent his life listening for the patterns beneath words.',
-      howInstructions:'After the Arabic session: write one word or phrase that stayed with you. Write it in Arabic script, then in transliteration, then explain what it means and why it stayed.',
-      prompt:'What word or phrase from today\'s Arabic session stayed with you?',
-      placeholder:'Arabic: ___  Transliteration: ___  Meaning: ___  It stayed because…',
-      rows:3, starters:['The word that stayed was…','This phrase means…and I remember it because…','I want to understand this word better because…'],
-      saveLabel:'Save Arabic entry',
+      type:'main-s1', icon:'✎', title:'Session 1 entry — what I learned today',
+      howWhy:'Ibn Sina kept a daily record — not of facts, but of how his understanding changed each day.',
+      howInstructions:'Write what you now understand after today\'s five sessions. Pick the subject where something genuinely shifted. Connect it to your pre-answer from this morning. Include one surprise and one remaining question.',
+      prompt:'What did you learn across today\'s sessions? What shifted most from your pre-answer?',
+      placeholder:'The subject where something shifted was… This connects to my pre-answer because… I was surprised that… I still wonder…',
+      rows:4, starters:starters35.main,
+      saveLabel:'Save entry', deepenLabel:'Ask Murshid a deepening question',
+      deepenResultId:'main-s1-murshid',
     });
     html += entryCard({
       type:'studio', icon:'◈',
@@ -928,14 +932,14 @@ function renderSahifaDay(dayId, mc){
 
   else if(dayId==='mon'){
     html += entryCard({
-      type:'main-s1', icon:'✎', title:'Session 1 entry — what I learned today',
-      howWhy:'Ibn Sina kept a daily record — not of facts, but of how his understanding changed each day.',
-      howInstructions:'Write what you now understand after today\'s five sessions. Pick the subject where something genuinely shifted. Connect it to your pre-answer from Sunday. Include one surprise and one remaining question.',
-      prompt:'What did you learn across today\'s sessions? What shifted most from your Sunday pre-answer?',
-      placeholder:'The subject where something shifted was… This connects to my pre-answer because… I was surprised that… I still wonder…',
-      rows:4, starters:starters35.main,
-      saveLabel:'Save entry', deepenLabel:'Ask Murshid a deepening question',
-      deepenResultId:'main-s1-murshid',
+      type:'main-s2', icon:'✎', title:'Session 2 entry — what deepened today',
+      howWhy:'The second pass always reveals what the first concealed. Ibn Rushd read every text twice — once for what it said, once for what it assumed.',
+      howInstructions:'What did Session 2 add or change from Sunday? Did it confirm or complicate what you wrote yesterday? Pick one subject where something genuinely deepened.',
+      prompt:'What did today\'s Session 2 add to what you understood after Sunday?',
+      placeholder:'After Session 2, I now think… Something that became clearer was… Something that became more complicated was…',
+      rows:3, starters:['After Session 2 I now think…','Sunday I thought… today I realise…','Something that became clearer was…'],
+      saveLabel:'Save Session 2 entry', deepenLabel:'Ask Murshid',
+      deepenResultId:'main-s2-murshid',
     });
   }
 
@@ -953,16 +957,6 @@ function renderSahifaDay(dayId, mc){
     } else {
       teachItBlock = `<div style="background:var(--parchment-2);border-radius:var(--r);padding:10px 12px;margin-bottom:12px;font-size:.82rem;color:var(--ink-4);font-style:italic">No Teach It session found yet — complete a lesson in Teach It mode on the platform first.</div>`;
     }
-    html += entryCard({
-      type:'main-s2', icon:'✎', title:'Session 2 entry — what deepened today',
-      howWhy:'The second pass always reveals what the first concealed. Ibn Rushd read every text twice — once for what it said, once for what it assumed.',
-      howInstructions:'What did Session 2 add or change from Monday? Did it confirm or complicate what you wrote yesterday? Pick one subject where something genuinely deepened.',
-      prompt:'What did today\'s Session 2 add to what you understood after Monday?',
-      placeholder:'After Session 2, I now think… Something that became clearer was… Something that became more complicated was…',
-      rows:3, starters:['After Session 2 I now think…','Monday I thought… today I realise…','Something that became clearer was…'],
-      saveLabel:'Save Session 2 entry', deepenLabel:'Ask Murshid',
-      deepenResultId:'main-s2-murshid',
-    });
     html += entryCard({
       type:'teach-record', icon:'🎓', title:'Teaching record — what peer teaching revealed',
       howWhy:'The scholars of Bayt al-Hikmah were judged not by what they memorised but by what they could transmit. Teaching reveals the gaps that study conceals.',
@@ -1000,6 +994,15 @@ function renderSahifaDay(dayId, mc){
 
   else if(dayId==='thu'){
     html += entryCard({
+      type:'arabic', icon:'ع', title:'Arabic reflection — word or phrase that stayed',
+      howWhy:'Language is the vessel of thought. Al-Khalil ibn Ahmad spent his life listening for the patterns beneath words.',
+      howInstructions:'After the Arabic session: write one word or phrase that stayed with you. Write it in Arabic script, then in transliteration, then explain what it means and why it stayed.',
+      prompt:'What word or phrase from today\'s Arabic session stayed with you?',
+      placeholder:'Arabic: ___  Transliteration: ___  Meaning: ___  It stayed because…',
+      rows:3, starters:['The word that stayed was…','This phrase means…and I remember it because…','I want to understand this word better because…'],
+      saveLabel:'Save Arabic entry',
+    });
+    html += entryCard({
       type:'munazara', icon:'⚖️', title:'Munazara record — what I argued and what challenged me',
       howWhy:'The scholars of al-Andalus held that an argument you cannot counter is an argument you have not understood. The Munazara is where your knowledge becomes accountable.',
       howInstructions:'What position did you argue in the Munazara? What was the strongest challenge against you? Did you hold your ground or shift? One sentence on each.',
@@ -1007,6 +1010,38 @@ function renderSahifaDay(dayId, mc){
       placeholder:'My position was… The strongest challenge was… I held my ground / shifted because…',
       rows:3, starters:['My position was…','The strongest challenge against me was…','I shifted my view because…','I held my ground because…'],
       saveLabel:'Save Munazara record',
+    });
+    html += `<div style="margin:18px 0 10px;padding:12px 14px;background:linear-gradient(135deg,#2a0a4a 0%,#3d1166 100%);border-radius:10px;color:white">
+      <div style="font-size:.62rem;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.5);margin-bottom:4px">Sacred layer · Private · Never assessed</div>
+      <div style="font-size:1rem;font-weight:700;margin-bottom:2px">المُحاسَبَة — Muhasaba <span style="font-size:.75rem;font-weight:400;opacity:.7">· 20 minutes · End of week accounting</span></div>
+      <div style="font-size:.78rem;line-height:1.6;color:rgba(255,255,255,.7)">Ibn al-Qayyim wrote: "The one who does not take account of himself in this world will have no account of himself in the next except regret." These three questions are yours alone. No one else sees them.</div>
+    </div>`;
+    html += entryCard({
+      type:'muhasaba-1', icon:'🤲', title:'What did I resist this week?',
+      howWhy:'Al-Ghazali taught that the nafs resists before it accepts. What you resist is often what you most need. This is not a confession — it is a diagnosis.',
+      howInstructions:'Write about one moment this week when you resisted: the lesson, the question, the effort, the person. Be specific. What exactly did you resist? What did that resistance feel like? What were you protecting?',
+      prompt:'What did I resist this week?',
+      placeholder:'I resisted… It felt like… I think I was protecting…',
+      rows:4, starters:['I resisted the moment when…','What I found hardest to sit with was…','I notice I kept avoiding…','When I resisted, what I felt was…'],
+      saveLabel:'Save — private',
+    });
+    html += entryCard({
+      type:'muhasaba-2', icon:'❓', title:'What question am I carrying?',
+      howWhy:'The scholars say a question carried in the heart is a seed. It does not need an answer yet — it needs to be known and named. Al-Kindi said the best scholars leave better questions than they found.',
+      howInstructions:'Write the question that stayed with you from this week. Not a question from the lesson — a question the lesson gave you about yourself, about the world, or about what you do not yet understand.',
+      prompt:'What question am I carrying?',
+      placeholder:'The question I cannot put down is… / I keep coming back to… / I don\'t yet know…',
+      rows:4, starters:['The question I can\'t put down is…','I keep coming back to…','Something this week made me wonder whether…','I don\'t yet understand why…'],
+      saveLabel:'Save — private',
+    });
+    html += entryCard({
+      type:'muhasaba-3', icon:'🌱', title:'Who am I becoming?',
+      howWhy:'This is the deepest question. Not what did I learn — but what is the learning making of me? Ibn Khaldun said character is formed by repeated action, not by intention.',
+      howInstructions:'Look at how you showed up this week — not what you did, but how. What habits of mind or heart did you practice? What kind of person were you in the hard moments? What does this week say about who you are becoming?',
+      prompt:'Who am I becoming?',
+      placeholder:'This week I showed up as… / The habit I notice forming is… / I am becoming someone who…',
+      rows:4, starters:['This week I showed up as…','The habit I notice forming is…','I am becoming someone who…','What this week says about me is…'],
+      saveLabel:'Save — private',
     });
     html += entryCard({
       type:'revision', icon:'🔄', title:'Week-closing revision — re-read Sunday\'s pre-answer',
@@ -1082,7 +1117,8 @@ function renderWeekly(mc){
 // ── MURSHID ─────────────────────────────────────────────────────────
 function renderMurshid(mc){
   const entries = getEntries();
-  const hasEntry = entries.some(e=>e.type==='main' || e.type==='opening');
+  const _murshidWeek = parseInt(s.juz)||1;
+  const hasEntry = entries.some(e=>(e.type==='main'||e.type==='opening') && (e.week||1)===_murshidWeek);
   const s = getSettings();
 
   mc.innerHTML = `

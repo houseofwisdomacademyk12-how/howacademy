@@ -861,7 +861,16 @@ function mineCard(t){
     </div>
     <p class="t-card-preview" onclick="openTeaching('${t.id}')" style="cursor:pointer">${t.summary?t.summary.slice(0,140)+'…':''}</p>
     ${isSeed?'':`
-    <div style="display:flex;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid #f0ebe4">
+    <div style="display:flex;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid #f0ebe4;flex-wrap:wrap">
+      ${(isPublished && !t.fromSupabase) ? `
+      <div style="width:100%;display:flex;align-items:center;gap:8px;background:#fffbef;border:1.5px solid #d4af37;border-radius:7px;padding:7px 10px;margin-bottom:4px">
+        <span style="font-size:12px;color:#8a6d00;flex:1">⚠ Saved on device only — not yet shared to the library</span>
+        <button onclick="retryPublish('${t.id}',event)"
+          style="padding:5px 12px;border-radius:6px;border:1.5px solid #b8912a;
+          background:#d4af37;color:#fff;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap">
+          ↑ Retry publish
+        </button>
+      </div>` : ''}
       <button onclick="togglePublish('${t.id}',${isPublished},event)"
         style="flex:1;padding:7px;border-radius:7px;border:1.5px solid ${isPublished?'#1d6f6f':'#d4af37'};
         background:${isPublished?'#f0f8f8':'#fffbef'};color:${isPublished?'#1d6f6f':'#8a6d00'};
@@ -1730,6 +1739,41 @@ async function pushTeachingToSupabase(t){
     };
   }catch(e){
     return { reason:'Network error: '+(e.message||'could not reach Supabase') };
+  }
+}
+
+// ── RETRY PUBLISH (for "saved on device only" entries) ────────────
+async function retryPublish(id, evt){
+  if(evt) evt.stopPropagation();
+  var teachings = getTeachings();
+  var t = teachings.find(function(x){ return x.id === id; });
+  if(!t){ toast('Teaching not found on this device'); return; }
+
+  // Re-build the full entry including drawing data for Supabase
+  // (localStorage strips drawing data URLs to save space — annotatedSlides may say '[drawing]')
+  var entryToSend = Object.assign({}, t);
+
+  toast('Retrying publish…', 2000);
+  var shared = await pushTeachingToSupabase(entryToSend);
+  if(shared && shared.id){
+    // Swap the local temp id for the real server uuid and mark as fromSupabase
+    var updated = getTeachings().map(function(x){
+      if(x.id !== id) return x;
+      return Object.assign({}, x, {
+        id:          shared.id,
+        fromSupabase:true,
+        keyIdea:     shared.keyIdea  || x.keyIdea,
+        summary:     shared.summary  || x.summary,
+        scholar:     shared.scholar  || x.scholar,
+        juz:         shared.juz      || x.juz,
+        openQuestion:shared.openQuestion || x.openQuestion,
+      });
+    });
+    saveTeachings(updated);
+    toast('✓ Published to the shared library — it can now be verified on the Isnād Map.');
+    renderTab('mine');
+  } else {
+    toast('⚠ Still could not publish — ' + (shared && shared.reason ? shared.reason : 'check connection and sign-in.'), 5000);
   }
 }
 

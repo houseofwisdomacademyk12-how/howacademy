@@ -1059,23 +1059,43 @@ function getDeckSchema(s, g){
 }
 
 function getWBSchema(s,g){
-  var band=g<=1?'K-G1':g<=3?'G2-G3':g<=5?'G4-G5':g<=8?'G6-G8':'G9-G12';
-  var isK2=band==='K-G1'||band==='G2-G3';
-  var c='{\n  "workbook":{\n    "vocab":[{"word":"term","definition":"brief def"}],\n    "discussionQuestion":"...",\n    "discussionStem":"starter",\n    "juzReflection":"connecting question",\n';
-  var saK2='    "shortAnswer":[{"q":"...","stem":"starter","choices":["🌙 option 1","⭐ option 2","☀️ option 3"]}]\n  }\n}\n\nK-2 GRADE RULES ('+band+'): choices 4-6 words starting with emoji. shortAnswer MUST include choices array.';
-  var saHigh='    "shortAnswer":[{"q":"...","stem":"starter","lines":3}]\n  }\n}\n\nDo NOT include choices array in shortAnswer for this grade band.';
-  var q='    "checkQuestions":[{"q":"...","choices":["A","B","C","D"],"a":"B"},{"q":"...","choices":["A","B","C","D"],"a":"C"}],\n'+(isK2?saK2:saHigh);
-  if(s==='math') return c+'    "activitySteps":["Step 1","Step 2","Step 3"],\n    "dataTable":[{"label":"Input","field":""},{"label":"Output","field":""}],\n    "conclusionStem":"I found that...",\n'+q;
-  if(s==='ela') return c+'    "passage":"Same passage from deck",\n'+q;
-  if(s==='writing') return c+'    "passage":"Same mentor text",\n    "activitySteps":["1. Plan","2. Draft","3. Revise"],\n'+q;
-  if(s==='science') return c+'    "activityMaterials":["item1","item2","item3"],\n    "activitySteps":["Step 1","Step 2","Step 3"],\n    "prediction":"I predict...",\n    "dataTable":[{"label":"Before","field":""},{"label":"After","field":""}],\n    "conclusionStem":"I found that...",\n'+q;
-  return c+'    "passage":"Same story text",\n    "dataTable":[{"label":"Who","field":""},{"label":"What","field":""},{"label":"Why","field":""}],\n'+q;
+  var band=(g!=null)?(g<=1?'K-G1':g<=3?'G2-G3':g<=5?'G4-G5':g<=8?'G6-G8':'G9-G12'):'G6-G8';
+  var isK2=(band==='K-G1'||band==='G2-G3');
+  // 8-10 MCQ for auto-grading — application & reasoning, not recall. US customary units only.
+  var mcqInstr='    "checkQuestions":['+
+    '{"q":"...","choices":["A","B","C","D"],"a":"B"},'.repeat(2)+
+    '{"q":"...","choices":["A","B","C","D"],"a":"C"},'.repeat(6)+
+    '{"q":"...","choices":["A","B","C","D"],"a":"A"}'+
+  ']\n  }\n}';
+  var mcqRules='\n\nMCQ RULES ('+band+'):\n'+
+    '- Generate 8-10 checkQuestions. Every question must test APPLICATION or REASONING — not recall of definitions.\n'+
+    '- All numbers, measurements, and units MUST be US customary (inches, feet, miles, oz, lb, °F, gallons). Never metric.\n'+
+    '- Include at least one question referencing the scholar or a real-world context from the lesson.\n'+
+    (isK2
+      ? '- Choices 4-6 words, start with an emoji. Match specific names, numbers, or objects from the lesson.\n'
+      : '- Choices must be plausible distractors — avoid obviously wrong answers.\n')+
+    '- The "a" field must be the exact text of the correct choice, or its letter index (A/B/C/D).';
+  // Rich single problem for Page 5 — pencil-solvable, no materials needed
+  var problemInstr='    "problem":{"text":"A multi-step word problem applying the core concept. US customary units. Solvable with pencil and paper alone.","hint":"Setup hint","answer":"Expected answer with units"},\n';
+  var baseFields=
+    '{\n  "workbook":{\n'+
+    '    "vocab":[{"word":"term","definition":"brief def"}],\n'+
+    '    "discussionStem":"starter",\n'+
+    '    "discussionQuestion":"A reasoning question (not recall) about the core concept",\n'+
+    problemInstr+
+    mcqInstr+
+    mcqRules;
+  if(s==='math') return baseFields;
+  if(s==='ela')  return baseFields.replace(problemInstr,'    "passage":"Key passage from the text (same as deck)",\n'+problemInstr);
+  if(s==='writing') return baseFields.replace(problemInstr,'    "passage":"Mentor text (same as deck)",\n'+problemInstr);
+  if(s==='science') return baseFields.replace(problemInstr,'    "activityMaterials":[],\n'+problemInstr);
+  return baseFields; // social, ss, etc.
 }
 
 function getTestSchema(subj,grade){
   var band=getGradeBand(grade);
   if(band==='k2'){var k2={math:'Return JSON with key "questions" — exactly 3 items. All type:"mcq". Simple words for 5-7 year olds. Each: {id,type:"mcq",question,readAloud:true,options(4 choices, each starting with emoji),answer,marks:1}. Total: 3 marks.',sci:'Return JSON with key "questions" — exactly 3 items. All type:"mcq". Concrete observations. Each: {id,type:"mcq",question,readAloud:true,options(4 emoji-prefixed choices),answer,marks:1}. Total: 3 marks.',ela:'Return JSON with key "questions" — exactly 3 items. All type:"mcq". Each: {id,type:"mcq",question,readAloud:true,options(4 emoji-prefixed choices),answer,marks:1}. Total: 3 marks.',writing:'Return JSON with key "questions" — exactly 3 items. All type:"mcq". Which sentence sounds right? Each: {id,type:"mcq",question,readAloud:true,options(4 choices),answer,marks:1}. Total: 3 marks.',ss:'Return JSON with key "questions" — exactly 3 items. All type:"mcq". Simple who/what about this week\'s scholar. Each: {id,type:"mcq",question,readAloud:true,options(4 emoji-prefixed choices),answer,marks:1}. Total: 3 marks.'};return k2[subj]||k2.math;}
-  if(band==='35'){var g35={math:'Return JSON with key "questions" — exactly 4 items. Mix: 2 type:"mcq"(4 options), 1 type:"wordbank"({question with [___],wordbank:["w1","w2","w3","w4","w5"],answer,marks:1}), 1 type:"short"(1-2 sentences,marks:2,rubric). Total: 6 marks.',sci:'Return JSON with key "questions" — exactly 4 items. Mix: 2 type:"mcq", 1 type:"wordbank"({question with [___],wordbank,answer,marks:1}), 1 type:"short"(1-2 sentences,marks:2,rubric). Total: 6 marks.',ela:'Return JSON with key "questions" — exactly 4 items. Mix: 2 type:"mcq", 1 type:"wordbank", 1 type:"short"(1-2 sentences,marks:2,rubric). Total: 6 marks.',writing:'Return JSON with key "questions" — exactly 3 items. 1 type:"mcq"(grammar), 1 type:"wordbank", 1 type:"short"(2-3 sentences,marks:3,rubric). Total: 6 marks.',ss:'Return JSON with key "questions" — exactly 4 items. Mix: 2 type:"mcq", 1 type:"wordbank", 1 type:"short"(1-2 sentences,marks:2,rubric). Total: 6 marks.'};return g35[subj]||g35.math;}
+  if(band==='35'){var g35={math:'Return JSON with key "questions" — exactly 4 items. Mix: 2 type:"mcq"(4 options), 1 type:"wordbank"({question string with exactly ONE blank marked [___], wordbank MUST be a JSON array of exactly 5 separate single-word strings, answer:"correct word",marks:1}), 1 type:"short"(1-2 sentences,marks:2,rubric). Total: 6 marks.',sci:'Return JSON with key "questions" — exactly 4 items. Mix: 2 type:"mcq", 1 type:"wordbank"({question string with exactly ONE blank marked [___], wordbank MUST be a JSON array of exactly 5 separate single-word strings, answer:"correct word",marks:1}), 1 type:"short"(1-2 sentences,marks:2,rubric). Total: 6 marks.',ela:'Return JSON with key "questions" — exactly 4 items. Mix: 2 type:"mcq", 1 type:"wordbank"({question string with exactly ONE blank marked [___], wordbank MUST be a JSON array of exactly 5 separate single-word strings, answer:"correct word",marks:1}), 1 type:"short"(1-2 sentences,marks:2,rubric). Total: 6 marks.',writing:'Return JSON with key "questions" — exactly 3 items. 1 type:"mcq"(grammar), 1 type:"wordbank"({question string with exactly ONE blank marked [___], wordbank MUST be a JSON array of exactly 5 separate single-word strings, answer:"correct word",marks:1}), 1 type:"short"(2-3 sentences,marks:3,rubric). Total: 6 marks.',ss:'Return JSON with key "questions" — exactly 4 items. Mix: 2 type:"mcq", 1 type:"wordbank"({question string with exactly ONE blank marked [___], wordbank MUST be a JSON array of exactly 5 separate single-word strings, answer:"correct word",marks:1}), 1 type:"short"(1-2 sentences,marks:2,rubric). Total: 6 marks.'};return g35[subj]||g35.math;}
   if(band==='912'){var g912={math:'Return JSON with key "questions" — exactly 4 items. Mix: 1 type:"mcq"(marks:1), 2 type:"short"(show working,3 marks each,rubric), 1 type:"extended"(multi-step,marks:4,rubric). Total: 11 marks.',sci:'Return JSON with key "questions" — exactly 4 items. Mix: 1 type:"mcq"(marks:1), 1 type:"short"(marks:3,rubric), 1 type:"extended"(marks:4,rubric), 1 type:"source"({question,sourceText:"...",marks:3,rubric}). Total: 11 marks.',ela:'Return JSON with key "questions" — exactly 4 items. Mix: 1 type:"mcq"(marks:1), 1 type:"short"(close reading,marks:3,rubric), 1 type:"source"({question,sourceText:"...",marks:3,rubric}), 1 type:"extended"(analytical,marks:4,rubric). Total: 11 marks.',writing:'Return JSON with key "questions" — exactly 3 items. 1 type:"editing"({paragraph with 4 errors,errors:[],answer,marks:4}), 1 type:"short"(marks:3,rubric), 1 type:"extended"(essay paragraph,marks:5,rubric). Total: 12 marks.',ss:'Return JSON with key "questions" — exactly 4 items. Mix: 1 type:"mcq"(marks:1), 1 type:"source"({question,sourceText:"...",marks:3,rubric}), 1 type:"short"(marks:3,rubric), 1 type:"extended"(structured argument,marks:4,rubric). Total: 11 marks.'};return g912[subj]||g912.math;}
   var g68={math:'Return JSON with key "questions" — exactly 4 items. Each:{id,type("short"|"mcq"),question,options(4 strings,mcq only),answer,marks,rubric}. Mix: 2 short procedural(2 marks each)+1 MCQ(1 mark)+1 short explanation(2 marks). Total: 7 marks.',sci:'Return JSON with key "questions" — exactly 3 items. Each:{id,type,question,options(mcq only),answer,marks,rubric}. Mix: 1 MCQ(1 mark)+1 short explanation(2 marks)+1 analysis(2 marks). Total: 5 marks.',ela:'Return JSON with key "questions" — exactly 3 items. Mix: 1 MCQ comprehension(1 mark)+1 short with evidence(2 marks)+1 inference/analysis(2 marks). Total: 5 marks.',writing:'Return JSON with key "questions" — exactly 2 items. Item 1: type:"editing"(paragraph with 3 errors,errors:[],answer,marks:3). Item 2: type:"prompt"(question,constraint,marks:4,rubric). Total: 7 marks.',ss:'Return JSON with key "questions" — exactly 3 items. Mix: 1 MCQ(1 mark)+1 source/evidence analysis(2 marks)+1 structured argument(3 marks). Total: 6 marks.'};
   return g68[subj]||g68.math;
@@ -1153,8 +1173,14 @@ async function generateTestSubject(g,w,subj){
   var SLABELS={math:'Mathematics',sci:'Science',ela:'ELA / Reading',writing:'Writing',ss:'Social Studies'};
   var objectives=how[subj==='ss'?'ss':subj]||'';
   var band=getGradeBand(g);
-  var bandDesc=band==='k2'?'K-2: ALL questions must be type:"mcq" only.':band==='35'?'Grades 3-5: clear language, familiar contexts.':band==='68'?'Grades 6-8: analytical thinking, evidence-based.':'Grades 9-12: sophisticated analysis.';
-  var sys='You are generating a mastery assessment for a K-12 Islamic education platform.\nUS customary units. US spelling. Tests ONLY Session 1 + Session 2 content.\nGrade band: '+bandDesc+'\n'+(band==='k2'?'CRITICAL: Return ONLY type:"mcq" questions.\n':'')+'Return ONLY valid JSON. No markdown.';
+  var bandDesc=band==='k2'?'Kindergarten–Grade 2 (ages 5–7). STRICT RULES: ALL questions must be type:"mcq" only. NO open-ended questions. NO drawing. NO writing. NO "tell your teacher". Students tap a button to choose — that is the ONLY interaction. Choices must be 4–6 words max each, starting with an emoji.':band==='35'?'Grades 3–5 (ages 8–11): clear language, familiar contexts, 1–2 sentence answers only for short questions':band==='68'?'Grades 6–8 (ages 11–14): analytical thinking, evidence-based answers, moderate vocabulary':'Grades 9–12 (ages 14–18): sophisticated analysis, structured argumentation, academic vocabulary';
+  var sys='You are generating a mastery assessment for a K-12 Islamic education platform.\n'+
+    'Use US customary units (inches, feet, miles, ounces, pounds, gallons, degrees Fahrenheit) in all questions, examples, and measurements — never metric units unless the topic is explicitly the metric system. Use US spelling.\n'+
+    'The test covers ONLY what was taught in Session 1 (Sunday) and Session 2 (Monday) of this week.\n'+
+    'Grade band: '+bandDesc+'\n'+
+    (band==='k2'?'CRITICAL: Return ONLY type:"mcq" questions. If you return any other type the system will break. No exceptions.\n':'')+
+    'Connect at least one question to the week\'s Islamic scholar or Juz theme where natural.\n'+
+    'Return ONLY valid JSON. No markdown, no preamble.';
   var usr='Grade: '+gl+'\nWeek: '+w+'\nScholar: '+(how.scholar||'')+'\nJuz theme: '+(juz.theme||'')+'\nOpening question: '+(how.openingQ||'')+'\nSubject: '+(SLABELS[subj]||subj)+'\nLearning objectives: '+objectives+'\n\n'+getTestSchema(subj,g);
   var band2=getGradeBand(g);
   var _testTok=(band2==='68'||band2==='912')?3500:3000;
@@ -1180,8 +1206,39 @@ async function generateThursday(g,w){
   ctx+='\n── ALL FIVE SUBJECTS THIS WEEK ──\nOpening question: '+(how.openingQ||'')+'\nScholar: '+(how.scholar||'')+'\nMathematics: '+(how.math||'')+'\nScience: '+(how.sci||'')+'\nELA / Reading: '+(how.ela||'')+'\nWriting: '+(how.writing||'')+'\nSocial Studies: '+(how.ss||'')+'\n';
   if(how.studioActivation) ctx+='Studio activation: '+how.studioActivation+'\n';
   if(how.munazaraClaim) ctx+='Munazara claim: '+how.munazaraClaim+'\n';
-  ctx+='\n── THURSDAY SYNTHESIS INSTRUCTIONS ──\nFACILITATOR-LED all-subjects synthesis for Thursday. Purpose: make the week\'s thread visible — show how each subject expressed the same Juz theme and Name of Allah.\nGrade level: '+gl+'. Calibrate all language to this grade.\nNames: Yusuf, Fatima, Omar, Nadia, Khalid, Leila, Hassan, Aisha.\nSLIDE STRUCTURE (9 slides total):\n1. THREAD QUESTION (type:title) — one surprising question that runs through all five subjects.\n2-6. CONNECTION slides (type:concept, one per subject) — how that subject\'s content expressed the Juz theme.\n7. CAPSTONE QUESTION (type:practice) — can ONLY be answered by connecting two or more subjects.\n8. MUHASABA (type:concept) — one-sentence self-examination prompt.\n9. JUZ REFLECTION (type:juz) — Name, hadith, carrying question exactly as provided.\n';
-  var sys='You are generating a Thursday all-subjects synthesis deck for the Bayt al-Hikmah K-12 platform.\nUS customary units. US spelling.\nFacilitator-led — return ONLY valid JSON, no markdown.\nSchema: {"title":"string","objective":"string","slides":[{"type":"title"|"concept"|"practice"|"juz","heading":"string","content":"string","bullets":["string"],"example":"string","scholarNote":"string"}]}';
+  ctx+='\n── THURSDAY SYNTHESIS INSTRUCTIONS ──\n';
+  ctx+='This is a FACILITATOR-LED all-subjects synthesis deck for Thursday.\n';
+  ctx+='Purpose: make the week\'s thread visible — show how each subject was a different expression of the same Juz theme and Name of Allah.\n';
+  ctx+='The facilitator DRAWS the connection map as they present. Each slide supports that act — it does not replace it.\n';
+  ctx+='Grade level: '+gl+'. Calibrate ALL language, examples, and questions to this grade.\n';
+  ctx+='Word problems and names: Yusuf, Fatima, Omar, Nadia, Khalid, Leila, Hassan, Aisha.\n\n';
+  ctx+='SLIDE STRUCTURE (follow this order):\n';
+  ctx+='1. THREAD QUESTION slide (type: title) — One question that runs through all five subjects this week. Make it surprising — not obvious from the individual subjects alone.\n';
+  ctx+='2. Five CONNECTION slides (one per subject, type: concept) — Heading: the subject name. Body: how this subject\'s content was an expression of the Juz theme and Name. One specific, concrete connection. Teacher note: what to draw or show the students.\n';
+  ctx+='3. CAPSTONE QUESTION slide (type: practice) — A single question that can ONLY be answered by connecting at least two subjects. It should feel impossible to answer from any one subject alone. Grade-appropriate.\n';
+  ctx+='4. MUHASABA slide (type: concept) — Brief self-examination. What did I understand this week that I did not understand last week? One sentence prompt per student.\n';
+  ctx+='5. JUZ REFLECTION slide (type: juz) — The Name, the hadith, the carrying question. Exactly as provided.\n';
+  ctx+='Total: 9 slides.\n';
+  ctx+='Each slide should have a clear scholarNote showing what the facilitator does, says, or draws at that moment.\n';
+  ctx+='The deck must be complete and self-sufficient — the facilitator should be able to run Thursday from it without any other materials.\n';
+  var sys='You are generating a Thursday all-subjects synthesis lesson deck for the Bayt al-Hikmah K-12 Islamic education platform.\n'
+    +'Use US customary units (inches, feet, miles, ounces, pounds, gallons, degrees Fahrenheit) in all questions, examples, and measurements — never metric units unless the topic is explicitly the metric system. Use US spelling.\n'
+    +'The deck is facilitator-led — the facilitator presents it and draws the connection map as they go.\n'
+    +'Return ONLY valid JSON. No markdown. No backticks.\n'
+    +'Use this schema:\n'
+    +'{\n'
+    +'  "title": "string — the thread question",\n'
+    +'  "objective": "string — what students will see by the end",\n'
+    +'  "slides": [\n'
+    +'    { "type": "title"|"concept"|"practice"|"juz",\n'
+    +'      "heading": "string — slide heading",\n'
+    +'      "content": "string — main body text (2-4 sentences)",\n'
+    +'      "bullets": ["string"] (optional — key points, max 4),\n'
+    +'      "example": "string — concrete example or connection (optional)",\n'
+    +'      "scholarNote": "string — what the facilitator does, says, or draws at this slide"\n'
+    +'    }\n'
+    +'  ]\n'
+    +'}';
   var deck=await callAPIWithRetry(sys,gp+'Generate the Thursday synthesis deck:\n\n'+ctx+'\n\nJSON only.',3200,3,3500);
   var slides=(deck.slides||[]).filter(function(sl){return sl&&typeof sl==='object';});
   slides.forEach(function(sl){if(sl.body&&!sl.content) sl.content=sl.body;if(sl.teacherNote&&!sl.scholarNote) sl.scholarNote=sl.teacherNote;if(sl.type==='juz'){sl.arabic=juz.arabic||juz.tr||'';sl.name=(juz.tr||'')+(juz.meaning?' — '+juz.meaning:'');sl.story=juz.story||'';sl.reflection=juz.q||'';delete sl.theme;}});
@@ -1247,16 +1304,74 @@ function seedMunazara(){
 async function broadcast(){
   addLog('Broadcasting to all families…','start');
   try{
-    // 1. Broadcast lessons
-    addLog('Broadcasting lessons…','start');
-    var r=await sb.rpc('broadcast_lessons_to_families');
-    if(r.error) throw new Error(r.error.message);
-    addLog('✓ Lessons broadcast to all families','ok');
-    // 2. Broadcast tests (mirrors HOW platform broadcastLessons)
-    addLog('Broadcasting assessments…','start');
-    var rt=await sb.rpc('broadcast_tests_to_families');
-    if(rt.error) throw new Error(rt.error.message);
-    addLog('✓ Assessments broadcast to all families','ok');
+    var adminHid=localStorage.getItem('how_household_id');
+    var week=STATE.week;
+    if(!adminHid) throw new Error('No household ID found — please log in first');
+
+    // 1. Fetch all family household IDs (excluding admin's own)
+    addLog('Fetching enrolled families…','start');
+    var hr=await sb.from('household').select('id');
+    if(hr.error) throw new Error('Could not fetch households: '+hr.error.message);
+    var allHids=(hr.data||[]).map(function(h){return h.id;}).filter(function(id){return id!==adminHid;});
+    if(allHids.length===0){addLog('No other households found — nothing to broadcast','warn');return;}
+    addLog('Found '+allHids.length+' family household(s)','ok');
+
+    // 2. Fetch this week's lessons from admin household
+    addLog('Reading admin lessons for week '+week+'…','start');
+    var lr=await sb.from('lesson').select('*').eq('household_id',adminHid).eq('week',week);
+    if(lr.error) throw new Error('Could not read admin lessons: '+lr.error.message);
+    var adminLessons=lr.data||[];
+
+    // 3. Fetch this week's tests from admin household
+    addLog('Reading admin tests for week '+week+'…','start');
+    var tr=await sb.from('test').select('*').eq('household_id',adminHid).eq('week',week);
+    if(tr.error) throw new Error('Could not read admin tests: '+tr.error.message);
+    var adminTests=tr.data||[];
+
+    // 4. Push to each family household in batches of 5
+    var lessonOk=0, testOk=0, errCount=0;
+    var BATCH=5;
+    for(var bi=0;bi<allHids.length;bi+=BATCH){
+      if(abortFlag) break;
+      var chunk=allHids.slice(bi,bi+BATCH);
+      await Promise.all(chunk.map(async function(fid){
+        try{
+          // Upsert lessons for this family
+          if(adminLessons.length>0){
+            var lessonRows=adminLessons.map(function(l){
+              var row=Object.assign({},l);
+              row.household_id=fid;
+              delete row.id; // let DB assign or match on conflict columns
+              return row;
+            });
+            var lu=await sb.from('lesson').upsert(lessonRows,{onConflict:'household_id,grade,week,subject,session'});
+            if(lu.error) throw new Error('lesson upsert: '+lu.error.message);
+          }
+          // Upsert tests for this family
+          if(adminTests.length>0){
+            var testRows=adminTests.map(function(t){
+              var row=Object.assign({},t);
+              row.household_id=fid;
+              delete row.id;
+              return row;
+            });
+            var tu=await sb.from('test').upsert(testRows,{onConflict:'household_id,grade,week'});
+            if(tu.error) throw new Error('test upsert: '+tu.error.message);
+          }
+          lessonOk++;
+        }catch(fe){
+          errCount++;
+          addLog('✗ Failed for household '+fid+': '+fe.message,'err');
+        }
+      }));
+      addLog('Progress: '+(Math.min(bi+BATCH,allHids.length))+'/'+allHids.length+' families','start');
+    }
+
+    if(errCount===0){
+      addLog('✓ Broadcast complete — '+adminLessons.length+' lesson(s) & '+adminTests.length+' test(s) sent to '+lessonOk+' family household(s)','ok');
+    } else {
+      addLog('⚠ Broadcast finished with '+errCount+' error(s) — '+lessonOk+' household(s) updated successfully','warn');
+    }
   }catch(e){
     addLog('✗ Broadcast failed: '+e.message,'err');
   }
